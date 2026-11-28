@@ -1,83 +1,53 @@
-# CSC/ECE 573 Project 2 — Simple-FTP
+Project 2 ECE 573:
 
-Simple-FTP transfers a file from a UDP client to a UDP server using Go-Back-N.
-The server simulates packet loss, and the client retransmits unacknowledged
-segments when its timer expires. Both scripts require Python 3.7 or newer and
-use only the standard library.
+This project contains a simple FTP that transfers a file over UDP. The server simulates packet loss, andt he client retransmits outstanding packets when the timer expires.
 
-## Prepare the demo file
+1) Pre Requisite Setup:
 
-Open two PowerShell windows in the project folder. In the client window,
-create a 1 MiB sample file.
+Python 3 is required dto run both of the scripts. Two powershell command windows will also be needed in order to run the 'client.py' and 'server.py' scripts. There has also been an included 1 MB file named 'test_input.bin' that will be used throughout the demonstration.
 
-```powershell
-python -c "from pathlib import Path; Path('test_input.bin').write_bytes(bytes(range(256)) * 4096)"
-```
+2) Initiating the transfer
 
-## Start the server and client
+In the server Window we will start the receiver on UDP port '7735' with a 5% packet loss probability:
 
-In the first window, start the server and wait for `Listening on UDP port 7735`.
+ - python3 .\server.py 7735 received.bin 0.05
 
-```powershell
-python .\server.py 7735 received.bin 0.05
-```
+ Once the server window has printed that it is 'Listening on UDP port 7735'. then we will send the file with window size '64' and a MSS of '500' bytes.
 
-In the second window, start the client.
+ - python3 .\client.py 127.0.0.1 7735 test_input.bin 64 500
 
-```powershell
-python .\client.py 127.0.0.1 7735 test_input.bin 64 500
-```
+ 3) Showing logs and Validating the Received File
 
-| Program | Positional arguments |
-| --- | --- |
-| Server | UDP port, output filename, packet loss probability `p` |
-| Client | Server address, UDP port, input filename, window size `N`, payload size `MSS` in bytes |
+ During the transfer, the packet-loss message in the server window and the timeout message in the client window will look like the following respectfully.
 
-## Verify the transfer
+  - Packet loss, sequence number = X
+  - Timeout, sequence number = Y
 
-Watch for `Packet loss, sequence number = X` on the server and
-`Timeout, sequence number = Y` on the client. The client prints the elapsed
-transfer time after the final ACK. Both programs exit after one transfer.
+The sequence numbers will vary per run, the server message will show that a packet was dropped, while the client window shows that the timer expired and that a retransmission has occured.
 
-Run this command after both programs finish. It should print `True`.
+Once the server prints 'Saved receieved.bin', then the client will print its transfer time. For some added validity run the following command to validate the transfer was completed correctly.
 
-```powershell
-(Get-FileHash .\test_input.bin).Hash -eq (Get-FileHash .\received.bin).Hash
-```
+ - (Get-FileHash .\test_input.bin).Hash -eq (Get-FileHash .\received.bin).Hash
 
-## Demonstrate the three settings
+ If the result is true, then that confirms that the files match! Both programs will exit after a successful transfer, so each step below will need to restart the programs.
 
-Restart the server before each run. Keep the port, address, and filenames
-from the first run. Use these settings to show each change individually.
+ 4) Task 1 - Changing the window size.
 
-| Run | Server `p` | Client `N` | Client `MSS` |
-| --- | ---: | ---: | ---: |
-| Baseline | 0.05 | 64 | 500 |
-| Task 1 — Window size | 0.05 | 1 | 500 |
-| Task 2 — Segment size | 0.05 | 64 | 1000 |
-| Task 3 — Packet loss | 0.10 | 64 | 500 |
+ When starting up the client, change the window from 64 to 1 to demonstrate the Stop-and-Wait.
 
-## Run the report experiments
+ - python3 .\server.py 7735 received.bin 0.05
+ - python3 .\client.py 127.0.0.1 7735 test_input.bin 1 500
 
-Run the client and server on different hosts separated by several router
-hops. Replace `127.0.0.1` with the server's reachable hostname or IPv4 address.
-On Linux, run the same commands with `python3 server.py` and `python3 client.py`.
-Record the input file size and the round-trip time between the hosts. Use the
-same file of at least 1 MB for all three sweeps.
+ 5) Task 2 - Change the MSS
 
-| Task | Settings to vary | Fixed settings |
-| --- | --- | --- |
-| 1 | `N` = 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024 | `MSS = 500`, `p = 0.05` |
-| 2 | `MSS` = 100 to 1000 in steps of 100 | `N = 64`, `p = 0.05` |
-| 3 | `p` = 0.01 to 0.10 in steps of 0.01 | `N = 64`, `MSS = 500` |
+ Now set the window size back to 64 and chang the MSS from 500 to 1000 bytes.
 
-Record five transfer times per setting and plot their average. Keep the
-retransmission timeout fixed across the experiments. It defaults to 0.25
-seconds and can be set with the client option `--timeout SECONDS`.
+ - python3 .\server.py 7735 received.bin 0.05
+ - python3 .\client.py 127.0.0.1 7735 test_input.bin 64 1000
 
-## End of transfer
+ 6) Task 3 - Change the Packet Loss Probability
 
-The client sends an empty data segment to mark the end of the file. The
-server saves the output file before sending the ACK for that segment. Run
-the client and server with separate input and output filenames for the
-local demo. Each successful run replaces the previous output file.
+ Now we will change the servers packet loss probability from 0.05 to 0.10 using the original window size of 64 and the MSS of 500 bytes.
+
+ - python3 .\server.py 7735 received.bin 0.10
+ - python3 .\client.py 127.0.0.1 7735 test_input.bin 64 500
